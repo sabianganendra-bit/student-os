@@ -68,7 +68,7 @@
     </div>
 
     <div class="hidden md:block pt-4 border-t border-slate-800">
-      <button onclick="loadSemesterData()" class="mb-3 w-full py-1.5 bg-slate-800 hover:bg-slate-700 border border-slate-700 rounded-lg text-xs font-medium flex items-center justify-center gap-1.5 text-slate-200">
+      <button onclick="initApp()" class="mb-3 w-full py-1.5 bg-slate-800 hover:bg-slate-700 border border-slate-700 rounded-lg text-xs font-medium flex items-center justify-center gap-1.5 text-slate-200">
         <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i> Sinkronkan Data
       </button>
       <div class="flex items-center gap-2 text-xs" id="dbStatus">
@@ -211,6 +211,7 @@
   const SUPABASE_URL = 'https://pvwsmhmtqhhznglwytpo.supabase.co';
   const SUPABASE_KEY = 'sb_publishable_JyYGmJj-gpeNFMbjGpGG0A_34W1QW7H';
   const BUCKET_NAME = 'materi-kuliah';
+  const CACHE_KEY = 'student_os_offline_cache_v1';
   const db = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
 
   let semesters = [];
@@ -235,6 +236,54 @@
     document.querySelectorAll('.nav-btn').forEach(b => b.classList.toggle('nav-active', b.dataset.page === page));
   }
 
+  // ===== OFFLINE CACHE HELPERS =====
+  function saveOfflineCache() {
+    try {
+      localStorage.setItem(CACHE_KEY, JSON.stringify({
+        semesters,
+        activeSemesterId,
+        courses,
+        tasks,
+        materialsNotes,
+        savedAt: new Date().toISOString()
+      }));
+    } catch (e) {}
+  }
+
+  function loadOfflineCache() {
+    try {
+      const raw = localStorage.getItem(CACHE_KEY);
+      if (!raw) return false;
+      const cache = JSON.parse(raw);
+      semesters = cache.semesters || [];
+      activeSemesterId = cache.activeSemesterId;
+      courses = cache.courses || [];
+      tasks = cache.tasks || [];
+      materialsNotes = cache.materialsNotes || [];
+
+      const select = document.getElementById('semesterSelect');
+      if (semesters.length) {
+        select.innerHTML = semesters.map(s => `<option value="${s.id}" ${s.id === activeSemesterId ? 'selected' : ''}>${s.name}${s.is_active ? ' (Aktif)' : ' (Arsip)'}</option>`).join('');
+      }
+      renderAll();
+      return true;
+    } catch (e) {
+      return false;
+    }
+  }
+
+  function renderAll() {
+    const activeSem = semesters.find(s => s.id === activeSemesterId);
+    document.getElementById('activeSemesterLabel').textContent = `${activeSem?.name || ''} • NIM 112632868`;
+    populateCourseSelects();
+    renderDashboard();
+    renderSchedule();
+    renderTasks();
+    renderFolders();
+    renderNotes();
+    lucide.createIcons();
+  }
+
   async function initApp() {
     try {
       const { data: semData, error: semErr } = await db.from('semesters').select('*').order('created_at', { ascending: false });
@@ -254,33 +303,38 @@
       document.getElementById('dbStatus').innerHTML = `<span class="w-2 h-2 rounded-full bg-emerald-400"></span> Supabase Terhubung`;
       await loadSemesterData();
     } catch (err) {
-      document.getElementById('dbStatus').innerHTML = `<span class="w-2 h-2 rounded-full bg-rose-500"></span> Gagal konek DB`;
+      const hasCache = loadOfflineCache();
+      if (hasCache) {
+        document.getElementById('dbStatus').innerHTML = `<span class="w-2 h-2 rounded-full bg-amber-400"></span> Mode Offline (Cache)`;
+      } else {
+        document.getElementById('dbStatus').innerHTML = `<span class="w-2 h-2 rounded-full bg-rose-500"></span> Gagal konek DB`;
+      }
       console.error('Supabase init error:', err);
     }
   }
 
   async function loadSemesterData() {
     if (!activeSemesterId) return;
-    const activeSem = semesters.find(s => s.id === activeSemesterId);
-    document.getElementById('activeSemesterLabel').textContent = `${activeSem?.name || ''} • NIM 112632868`;
+    try {
+      const { data: cData, error: cErr } = await db.from('courses').select('*').eq('semester_id', activeSemesterId).order('day');
+      if (cErr) throw cErr;
+      courses = cData || [];
+      const courseIds = courses.map(c => c.id);
 
-    const { data: cData } = await db.from('courses').select('*').eq('semester_id', activeSemesterId).order('day');
-    courses = cData || [];
-    const courseIds = courses.map(c => c.id);
+      const { data: tData } = await db.from('tasks').select('*').in('course_id', courseIds.length ? courseIds : ['00000000-0000-0000-0000-000000000000']).order('deadline');
+      tasks = tData || [];
 
-    const { data: tData } = await db.from('tasks').select('*').in('course_id', courseIds.length ? courseIds : ['00000000-0000-0000-0000-000000000000']).order('deadline');
-    tasks = tData || [];
+      const { data: mData } = await db.from('materials_notes').select('*').in('course_id', courseIds.length ? courseIds : ['00000000-0000-0000-0000-000000000000']).order('created_at', { ascending: false });
+      materialsNotes = mData || [];
 
-    const { data: mData } = await db.from('materials_notes').select('*').in('course_id', courseIds.length ? courseIds : ['00000000-0000-0000-0000-000000000000']).order('created_at', { ascending: false });
-    materialsNotes = mData || [];
-
-    populateCourseSelects();
-    renderDashboard();
-    renderSchedule();
-    renderTasks();
-    renderFolders();
-    renderNotes();
-    lucide.createIcons();
+      document.getElementById('dbStatus').innerHTML = `<span class="w-2 h-2 rounded-full bg-emerald-400"></span> Supabase Terhubung`;
+      saveOfflineCache();
+      renderAll();
+    } catch (err) {
+      if (loadOfflineCache()) {
+        document.getElementById('dbStatus').innerHTML = `<span class="w-2 h-2 rounded-full bg-amber-400"></span> Mode Offline (Cache)`;
+      }
+    }
   }
 
   function populateCourseSelects() {
@@ -350,7 +404,7 @@
       priority: document.getElementById('taskPriority').value,
       status: 'pending'
     });
-    if (error) return alert('Gagal simpan tugas: ' + error.message);
+    if (error) return alert('Gagal simpan tugas (pastikan ada sinyal): ' + error.message);
     e.target.reset();
     loadSemesterData();
   };
@@ -535,8 +589,15 @@
   }
 
   document.addEventListener('visibilitychange', () => {
-    if (document.visibilityState === 'visible' && activeSemesterId) {
+    if (document.visibilityState === 'visible' && navigator.onLine && activeSemesterId) {
       loadSemesterData();
+    }
+  });
+
+  window.addEventListener('online', () => initApp());
+  window.addEventListener('offline', () => {
+    if (loadOfflineCache()) {
+      document.getElementById('dbStatus').innerHTML = `<span class="w-2 h-2 rounded-full bg-amber-400"></span> Mode Offline (Cache)`;
     }
   });
 
