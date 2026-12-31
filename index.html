@@ -7,6 +7,7 @@
   <link rel="manifest" href="./manifest.json" />
   <meta name="theme-color" content="#0f172a" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="apple-mobile-web-app-title" content="Student OS" />
   <link rel="apple-touch-icon" href="./icon-192.png" />
@@ -67,6 +68,9 @@
     </div>
 
     <div class="hidden md:block pt-4 border-t border-slate-800">
+      <button onclick="loadSemesterData()" class="mb-3 w-full py-1.5 bg-slate-800 hover:bg-slate-700 border border-slate-700 rounded-lg text-xs font-medium flex items-center justify-center gap-1.5 text-slate-200">
+        <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i> Sinkronkan Data
+      </button>
       <div class="flex items-center gap-2 text-xs" id="dbStatus">
         <span class="w-2 h-2 rounded-full bg-amber-400"></span> Menghubungkan DB...
       </div>
@@ -520,6 +524,23 @@
     loadSemesterData();
   }
 
+  // ===== REALTIME SYNC (LAPTOP <-> HP) =====
+  function setupRealtime() {
+    db.channel('student-os-sync')
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'tasks' }, () => loadSemesterData())
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'materials_notes' }, () => loadSemesterData())
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'courses' }, () => loadSemesterData())
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'semesters' }, () => initApp())
+      .subscribe();
+  }
+
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible' && activeSemesterId) {
+      loadSemesterData();
+    }
+  });
+
+  // ===== PWA =====
   let deferredPrompt;
   window.addEventListener('beforeinstallprompt', (e) => {
     e.preventDefault();
@@ -537,6 +558,7 @@
   }
 
   initApp();
+  setupRealtime();
 </script>
 </body>
 </html>
