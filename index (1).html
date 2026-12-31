@@ -1,0 +1,543 @@
+<!DOCTYPE html>
+<html lang="id" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Student OS - Sabian</title>
+  <link rel="manifest" href="./manifest.json" />
+  <meta name="theme-color" content="#0f172a" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Student OS" />
+  <link rel="apple-touch-icon" href="./icon-192.png" />
+
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    body { font-family: 'Plus Jakarta Sans', sans-serif; background-color: #0b1120; color: #f1f5f9; }
+    .glass { background: rgba(15, 23, 42, 0.78); backdrop-filter: blur(12px); border: 1px solid rgba(148, 163, 184, 0.12); }
+    .nav-active { background: linear-gradient(90deg, rgba(99, 102, 241, 0.2), rgba(16, 185, 129, 0.08)); border-left: 3px solid #6366f1; color: #ffffff; }
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-thumb { background: #334155; border-radius: 9999px; }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col md:flex-row">
+
+  <!-- Sidebar -->
+  <aside class="w-full md:w-64 glass md:min-h-screen flex flex-col justify-between p-4 shrink-0 z-20">
+    <div>
+      <div class="flex items-center gap-3 px-2 mb-6">
+        <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-indigo-500 to-emerald-400 flex items-center justify-center font-bold text-slate-950">S</div>
+        <div>
+          <h1 class="font-bold text-sm leading-tight">Student OS</h1>
+          <p class="text-[11px] text-slate-400">STIE YKPN • Supabase</p>
+        </div>
+      </div>
+
+      <!-- Filter Semester -->
+      <div class="mb-5 px-1">
+        <label class="text-[10px] uppercase tracking-wider text-slate-400 font-semibold">Semester Aktif / Arsip</label>
+        <select id="semesterSelect" class="mt-1 w-full bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-2 text-xs text-slate-200 focus:outline-none focus:border-indigo-500">
+          <option>Memuat semester...</option>
+        </select>
+      </div>
+
+      <nav class="flex md:flex-col gap-1 overflow-x-auto md:overflow-visible pb-2 md:pb-0">
+        <button onclick="switchPage('dashboard')" data-page="dashboard" class="nav-btn nav-active flex items-center gap-2.5 px-3 py-2.5 rounded-lg text-sm text-slate-300 hover:bg-slate-800/60 whitespace-nowrap">
+          <i data-lucide="layout-dashboard" class="w-4 h-4"></i> Dashboard
+        </button>
+        <button onclick="switchPage('jadwal')" data-page="jadwal" class="nav-btn flex items-center gap-2.5 px-3 py-2.5 rounded-lg text-sm text-slate-300 hover:bg-slate-800/60 whitespace-nowrap">
+          <i data-lucide="calendar-days" class="w-4 h-4"></i> Jadwal Kuliah
+        </button>
+        <button onclick="switchPage('tugas')" data-page="tugas" class="nav-btn flex items-center gap-2.5 px-3 py-2.5 rounded-lg text-sm text-slate-300 hover:bg-slate-800/60 whitespace-nowrap">
+          <i data-lucide="check-square" class="w-4 h-4"></i> Tugas & Deadline
+        </button>
+        <button onclick="switchPage('folder')" data-page="folder" class="nav-btn flex items-center gap-2.5 px-3 py-2.5 rounded-lg text-sm text-slate-300 hover:bg-slate-800/60 whitespace-nowrap">
+          <i data-lucide="folders" class="w-4 h-4"></i> Folder Materi
+        </button>
+        <button onclick="switchPage('ringkas')" data-page="ringkas" class="nav-btn flex items-center gap-2.5 px-3 py-2.5 rounded-lg text-sm text-slate-300 hover:bg-slate-800/60 whitespace-nowrap">
+          <i data-lucide="sparkles" class="w-4 h-4"></i> Ringkas Materi
+        </button>
+        <button onclick="switchPage('catatan')" data-page="catatan" class="nav-btn flex items-center gap-2.5 px-3 py-2.5 rounded-lg text-sm text-slate-300 hover:bg-slate-800/60 whitespace-nowrap">
+          <i data-lucide="notebook-pen" class="w-4 h-4"></i> Catatan Digital
+        </button>
+      </nav>
+    </div>
+
+    <div class="hidden md:block pt-4 border-t border-slate-800">
+      <div class="flex items-center gap-2 text-xs" id="dbStatus">
+        <span class="w-2 h-2 rounded-full bg-amber-400"></span> Menghubungkan DB...
+      </div>
+      <button id="installBtn" class="hidden mt-3 w-full py-2 bg-indigo-600 hover:bg-indigo-500 rounded-lg text-xs font-medium flex items-center justify-center gap-1.5">
+        <i data-lucide="download" class="w-3.5 h-3.5"></i> Install App
+      </button>
+    </div>
+  </aside>
+
+  <!-- Main Content -->
+  <main class="flex-1 p-4 md:p-8 overflow-y-auto">
+
+    <!-- 1. DASHBOARD -->
+    <section id="page-dashboard" class="page space-y-6">
+      <div class="flex flex-wrap justify-between items-center gap-4">
+        <div>
+          <h2 class="text-2xl font-bold">Halo, Sabian!</h2>
+          <p class="text-sm text-slate-400" id="activeSemesterLabel">Akuntansi STIE YKPN • NIM 112632868</p>
+        </div>
+        <div class="text-right">
+          <div id="liveClock" class="text-xl font-bold font-mono text-indigo-400">00:00:00</div>
+          <div id="liveDate" class="text-xs text-slate-400"></div>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
+        <div class="glass rounded-2xl p-4">
+          <p class="text-xs text-slate-400">Mata Kuliah</p>
+          <p class="text-2xl font-bold mt-1 text-indigo-400" id="statCourses">0</p>
+        </div>
+        <div class="glass rounded-2xl p-4">
+          <p class="text-xs text-slate-400">Tugas Aktif</p>
+          <p class="text-2xl font-bold mt-1 text-amber-400" id="statPending">0</p>
+        </div>
+        <div class="glass rounded-2xl p-4">
+          <p class="text-xs text-slate-400">Tugas Selesai</p>
+          <p class="text-2xl font-bold mt-1 text-emerald-400" id="statDone">0</p>
+        </div>
+        <div class="glass rounded-2xl p-4">
+          <p class="text-xs text-slate-400">Total Materi & Catatan</p>
+          <p class="text-2xl font-bold mt-1 text-cyan-400" id="statMaterials">0</p>
+        </div>
+      </div>
+
+      <div class="grid lg:grid-cols-2 gap-6">
+        <div class="glass rounded-2xl p-5">
+          <h3 class="font-semibold mb-3 flex items-center gap-2"><i data-lucide="clock" class="w-4 h-4 text-indigo-400"></i> Jadwal Hari Ini</h3>
+          <div id="todaySchedule" class="space-y-2 text-sm text-slate-300"></div>
+        </div>
+        <div class="glass rounded-2xl p-5">
+          <h3 class="font-semibold mb-3 flex items-center gap-2"><i data-lucide="alert-circle" class="w-4 h-4 text-amber-400"></i> Deadline Terdekat</h3>
+          <div id="upcomingTasks" class="space-y-2 text-sm text-slate-300"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 2. JADWAL KULIAH -->
+    <section id="page-jadwal" class="page hidden space-y-5">
+      <h2 class="text-2xl font-bold">Jadwal Kuliah</h2>
+      <div id="scheduleGrid" class="grid md:grid-cols-2 gap-4"></div>
+    </section>
+
+    <!-- 3. TUGAS & DEADLINE -->
+    <section id="page-tugas" class="page hidden space-y-6">
+      <h2 class="text-2xl font-bold">Tugas & Deadline</h2>
+      <form id="taskForm" class="glass rounded-2xl p-5 grid md:grid-cols-4 gap-3">
+        <input id="taskTitle" required placeholder="Nama tugas..." class="md:col-span-2 bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-indigo-500" />
+        <select id="taskCourse" required class="bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-sm"></select>
+        <input id="taskDeadline" type="date" required class="bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-sm" />
+        <select id="taskPriority" class="bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-sm">
+          <option value="Normal">Prioritas Normal</option>
+          <option value="Tinggi">Prioritas Tinggi</option>
+        </select>
+        <button type="submit" class="md:col-span-3 bg-indigo-600 hover:bg-indigo-500 rounded-lg py-2 text-sm font-semibold">Tambah Tugas ke Supabase</button>
+      </form>
+      <div id="taskList" class="space-y-2"></div>
+    </section>
+
+    <!-- 4. FOLDER MATERI (Cloud Upload + Auto-Filter) -->
+    <section id="page-folder" class="page hidden space-y-6">
+      <div class="flex flex-wrap justify-between items-center gap-3">
+        <div>
+          <h2 class="text-2xl font-bold">Folder Materi</h2>
+          <p class="text-sm text-slate-400">Upload file ke cloud Supabase & otomatis masuk folder mata kuliah.</p>
+        </div>
+        <button onclick="filterFolder('ALL')" class="text-xs px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700">Semua Folder</button>
+      </div>
+
+      <form id="materialForm" class="glass rounded-2xl p-5 space-y-3">
+        <div class="grid md:grid-cols-2 gap-3">
+          <input id="materialTitle" required placeholder="Judul materi (mis. Materi Anuitas)..." class="bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-sm" />
+          <select id="materialCourse" required class="bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-sm"></select>
+        </div>
+        <input id="materialFile" type="file" accept=".pdf,.ppt,.pptx,.doc,.docx,.txt,.md,.csv,.xlsx" class="block w-full text-xs text-slate-400 file:mr-3 file:py-2 file:px-4 file:rounded-lg file:border-0 file:bg-indigo-600 file:text-white hover:file:bg-indigo-500" />
+        <p id="autoDetectBadge" class="text-xs text-slate-400"></p>
+        <button type="submit" id="uploadBtn" class="bg-emerald-600 hover:bg-emerald-500 px-5 py-2 rounded-lg text-sm font-semibold">Simpan Materi ke Cloud</button>
+      </form>
+
+      <div id="folderGrid" class="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-3"></div>
+      <div id="materialList" class="space-y-2"></div>
+    </section>
+
+    <!-- 5. RINGKAS MATERI -->
+    <section id="page-ringkas" class="page hidden space-y-5">
+      <div>
+        <h2 class="text-2xl font-bold">Ringkas Materi</h2>
+        <p class="text-sm text-slate-400">Upload file teks (.txt/.md) atau tempel materi kuliah untuk diringkas otomatis.</p>
+      </div>
+      <div class="glass rounded-2xl p-5 space-y-3">
+        <input id="sumFile" type="file" accept=".txt,.md,.csv" class="block w-full text-xs text-slate-400 file:mr-3 file:py-2 file:px-4 file:rounded-lg file:border-0 file:bg-indigo-600 file:text-white" />
+        <textarea id="sumInput" rows="7" placeholder="Tempel teks materi kuliah di sini..." class="w-full bg-slate-900 border border-slate-700 rounded-xl p-3 text-sm"></textarea>
+        <div class="flex flex-wrap gap-2">
+          <button onclick="generateSummary()" class="bg-indigo-600 hover:bg-indigo-500 px-4 py-2 rounded-lg text-sm font-semibold">Buat Ringkasan</button>
+          <select id="sumCourse" class="bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-sm"></select>
+          <button onclick="saveSummaryToDb()" class="bg-emerald-600 hover:bg-emerald-500 px-4 py-2 rounded-lg text-sm font-semibold">Simpan ke Supabase</button>
+        </div>
+        <div id="sumOutput" class="hidden mt-4 p-4 rounded-xl bg-slate-900/90 border border-slate-700 text-sm whitespace-pre-line"></div>
+      </div>
+    </section>
+
+    <!-- 6. CATATAN DIGITAL -->
+    <section id="page-catatan" class="page hidden space-y-5">
+      <h2 class="text-2xl font-bold">Catatan Digital</h2>
+      <form id="noteForm" class="glass rounded-2xl p-5 space-y-3">
+        <div class="grid md:grid-cols-2 gap-3">
+          <input id="noteTitle" required placeholder="Judul catatan..." class="bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-sm" />
+          <select id="noteCourse" required class="bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-sm"></select>
+        </div>
+        <textarea id="noteContent" rows="4" required placeholder="Tulis catatan kuliahmu..." class="w-full bg-slate-900 border border-slate-700 rounded-lg p-3 text-sm"></textarea>
+        <button type="submit" class="bg-indigo-600 hover:bg-indigo-500 px-5 py-2 rounded-lg text-sm font-semibold">Simpan Catatan</button>
+      </form>
+      <div id="noteList" class="grid md:grid-cols-2 gap-4"></div>
+    </section>
+
+  </main>
+
+<script>
+  const SUPABASE_URL = 'https://pvwsmhmtqhhznglwytpo.supabase.co';
+  const SUPABASE_KEY = 'sb_publishable_JyYGmJj-gpeNFMbjGpGG0A_34W1QW7H';
+  const BUCKET_NAME = 'materi-kuliah';
+  const db = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+
+  let semesters = [];
+  let activeSemesterId = null;
+  let courses = [];
+  let tasks = [];
+  let materialsNotes = [];
+  let selectedFolderCourseId = 'ALL';
+  let lastSummary = '';
+
+  const INDO_DAYS = ['Minggu','Senin','Selasa','Rabu','Kamis','Jumat','Sabtu'];
+
+  setInterval(() => {
+    const now = new Date();
+    document.getElementById('liveClock').textContent = now.toLocaleTimeString('id-ID', { hour12: false });
+    document.getElementById('liveDate').textContent = now.toLocaleDateString('id-ID', { weekday:'long', day:'numeric', month:'long', year:'numeric' });
+  }, 1000);
+
+  function switchPage(page) {
+    document.querySelectorAll('.page').forEach(p => p.classList.add('hidden'));
+    document.getElementById('page-' + page).classList.remove('hidden');
+    document.querySelectorAll('.nav-btn').forEach(b => b.classList.toggle('nav-active', b.dataset.page === page));
+  }
+
+  async function initApp() {
+    try {
+      const { data: semData, error: semErr } = await db.from('semesters').select('*').order('created_at', { ascending: false });
+      if (semErr) throw semErr;
+      semesters = semData || [];
+
+      const select = document.getElementById('semesterSelect');
+      select.innerHTML = semesters.map(s => `<option value="${s.id}" ${s.is_active ? 'selected' : ''}>${s.name}${s.is_active ? ' (Aktif)' : ' (Arsip)'}</option>`).join('');
+      activeSemesterId = (semesters.find(s => s.is_active) || semesters[0])?.id;
+
+      select.onchange = () => {
+        activeSemesterId = select.value;
+        selectedFolderCourseId = 'ALL';
+        loadSemesterData();
+      };
+
+      document.getElementById('dbStatus').innerHTML = `<span class="w-2 h-2 rounded-full bg-emerald-400"></span> Supabase Terhubung`;
+      await loadSemesterData();
+    } catch (err) {
+      document.getElementById('dbStatus').innerHTML = `<span class="w-2 h-2 rounded-full bg-rose-500"></span> Gagal konek DB`;
+      console.error('Supabase init error:', err);
+    }
+  }
+
+  async function loadSemesterData() {
+    if (!activeSemesterId) return;
+    const activeSem = semesters.find(s => s.id === activeSemesterId);
+    document.getElementById('activeSemesterLabel').textContent = `${activeSem?.name || ''} • NIM 112632868`;
+
+    const { data: cData } = await db.from('courses').select('*').eq('semester_id', activeSemesterId).order('day');
+    courses = cData || [];
+    const courseIds = courses.map(c => c.id);
+
+    const { data: tData } = await db.from('tasks').select('*').in('course_id', courseIds.length ? courseIds : ['00000000-0000-0000-0000-000000000000']).order('deadline');
+    tasks = tData || [];
+
+    const { data: mData } = await db.from('materials_notes').select('*').in('course_id', courseIds.length ? courseIds : ['00000000-0000-0000-0000-000000000000']).order('created_at', { ascending: false });
+    materialsNotes = mData || [];
+
+    populateCourseSelects();
+    renderDashboard();
+    renderSchedule();
+    renderTasks();
+    renderFolders();
+    renderNotes();
+    lucide.createIcons();
+  }
+
+  function populateCourseSelects() {
+    const opts = courses.map(c => `<option value="${c.id}">${c.name}</option>`).join('');
+    ['taskCourse', 'materialCourse', 'sumCourse', 'noteCourse'].forEach(id => {
+      const el = document.getElementById(id);
+      if (el) el.innerHTML = opts;
+    });
+  }
+
+  function getCourseName(id) {
+    return courses.find(c => c.id === id)?.name || 'Umum';
+  }
+
+  function renderDashboard() {
+    const pending = tasks.filter(t => t.status !== 'done');
+    const done = tasks.filter(t => t.status === 'done');
+    document.getElementById('statCourses').textContent = courses.length;
+    document.getElementById('statPending').textContent = pending.length;
+    document.getElementById('statDone').textContent = done.length;
+    document.getElementById('statMaterials').textContent = materialsNotes.length;
+
+    const todayName = INDO_DAYS[new Date().getDay()];
+    const todayCourses = courses.filter(c => c.day.toLowerCase() === todayName.toLowerCase());
+    document.getElementById('todaySchedule').innerHTML = todayCourses.length
+      ? todayCourses.map(c => `<div class="p-3 rounded-xl bg-slate-900/70 flex justify-between"><div><p class="font-semibold">${c.name}</p><p class="text-xs text-slate-400">${c.room || '-'} • ${c.lecturer || '-'}</p></div><span class="text-xs text-indigo-400 font-mono">${c.time}</span></div>`).join('')
+      : `<p class="text-slate-400 text-sm">Tidak ada jadwal kuliah hari ${todayName}.</p>`;
+
+    document.getElementById('upcomingTasks').innerHTML = pending.length
+      ? pending.slice(0, 5).map(t => `<div class="p-3 rounded-xl bg-slate-900/70 flex justify-between"><div><p class="font-semibold">${t.title}</p><p class="text-xs text-slate-400">${getCourseName(t.course_id)}</p></div><span class="text-xs text-amber-400">${t.deadline || '-'}</span></div>`).join('')
+      : `<p class="text-slate-400 text-sm">Tidak ada deadline aktif. Mantap!</p>`;
+  }
+
+  function renderSchedule() {
+    document.getElementById('scheduleGrid').innerHTML = courses.map(c => `
+      <div class="glass rounded-2xl p-4">
+        <div class="flex justify-between items-start gap-2">
+          <span class="text-[11px] px-2 py-0.5 rounded bg-indigo-500/20 text-indigo-300">${c.day}</span>
+          <span class="text-xs font-mono text-emerald-400">${c.time}</span>
+        </div>
+        <h4 class="font-bold mt-2">${c.name}</h4>
+        <p class="text-xs text-slate-400 mt-1">Ruang: ${c.room || '-'}</p>
+        <p class="text-xs text-slate-400">${c.lecturer || '-'}</p>
+      </div>`).join('');
+  }
+
+  function renderTasks() {
+    document.getElementById('taskList').innerHTML = tasks.map(t => `
+      <div class="glass rounded-xl p-3 flex items-center justify-between gap-3">
+        <div class="flex items-center gap-3">
+          <button onclick="toggleTask('${t.id}', '${t.status}')" class="w-5 h-5 rounded border ${t.status === 'done' ? 'bg-emerald-500 border-emerald-500' : 'border-slate-500'}"></button>
+          <div>
+            <p class="text-sm font-medium ${t.status === 'done' ? 'line-through text-slate-500' : ''}">${t.title}</p>
+            <p class="text-xs text-slate-400">${getCourseName(t.course_id)} • Deadline: ${t.deadline || '-'}</p>
+          </div>
+        </div>
+        <button onclick="deleteTask('${t.id}')" class="text-xs text-rose-400 hover:text-rose-300">Hapus</button>
+      </div>`).join('') || `<p class="text-sm text-slate-400">Belum ada tugas.</p>`;
+  }
+
+  document.getElementById('taskForm').onsubmit = async (e) => {
+    e.preventDefault();
+    const { error } = await db.from('tasks').insert({
+      title: document.getElementById('taskTitle').value,
+      course_id: document.getElementById('taskCourse').value,
+      deadline: document.getElementById('taskDeadline').value,
+      priority: document.getElementById('taskPriority').value,
+      status: 'pending'
+    });
+    if (error) return alert('Gagal simpan tugas: ' + error.message);
+    e.target.reset();
+    loadSemesterData();
+  };
+
+  async function toggleTask(id, status) {
+    await db.from('tasks').update({ status: status === 'done' ? 'pending' : 'done' }).eq('id', id);
+    loadSemesterData();
+  }
+
+  async function deleteTask(id) {
+    await db.from('tasks').delete().eq('id', id);
+    loadSemesterData();
+  }
+
+  function detectCourseId(text = '') {
+    const low = text.toLowerCase();
+    let bestId = null, maxScore = 0;
+    courses.forEach(c => {
+      let score = 0;
+      (c.keywords || []).forEach(kw => { if (low.includes(kw.toLowerCase())) score++; });
+      if (score > maxScore) { maxScore = score; bestId = c.id; }
+    });
+    return bestId;
+  }
+
+  document.getElementById('materialFile').onchange = (e) => {
+    const file = e.target.files[0];
+    if (!file) return;
+    if (!document.getElementById('materialTitle').value) {
+      document.getElementById('materialTitle').value = file.name.replace(/\.[^/.]+$/, '');
+    }
+    const foundId = detectCourseId(file.name);
+    const badge = document.getElementById('autoDetectBadge');
+    if (foundId) {
+      document.getElementById('materialCourse').value = foundId;
+      badge.innerHTML = `✅ Terdeteksi otomatis masuk folder: <b class="text-emerald-400">${getCourseName(foundId)}</b>`;
+    } else {
+      badge.textContent = 'Folder belum terdeteksi otomatis, silakan pilih manual.';
+    }
+  };
+
+  document.getElementById('materialForm').onsubmit = async (e) => {
+    e.preventDefault();
+    const btn = document.getElementById('uploadBtn');
+    btn.disabled = true; btn.textContent = 'Mengupload...';
+
+    try {
+      const file = document.getElementById('materialFile').files[0];
+      let fileUrl = null;
+      if (file) {
+        const path = `${activeSemesterId}/${Date.now()}_${file.name.replace(/\s+/g, '_')}`;
+        const { error: upErr } = await db.storage.from(BUCKET_NAME).upload(path, file);
+        if (upErr) throw upErr;
+        fileUrl = db.storage.from(BUCKET_NAME).getPublicUrl(path).data.publicUrl;
+      }
+      const { error } = await db.from('materials_notes').insert({
+        course_id: document.getElementById('materialCourse').value,
+        type: 'material',
+        title: document.getElementById('materialTitle').value,
+        file_url: fileUrl
+      });
+      if (error) throw error;
+      e.target.reset();
+      document.getElementById('autoDetectBadge').textContent = '';
+      await loadSemesterData();
+    } catch (err) {
+      alert('Gagal upload materi: ' + err.message);
+    } finally {
+      btn.disabled = false; btn.textContent = 'Simpan Materi ke Cloud';
+    }
+  };
+
+  function filterFolder(courseId) {
+    selectedFolderCourseId = courseId;
+    renderFolders();
+  }
+
+  function renderFolders() {
+    const onlyMats = materialsNotes.filter(m => m.type === 'material' || m.type === 'summary');
+    document.getElementById('folderGrid').innerHTML = courses.map(c => {
+      const count = onlyMats.filter(m => m.course_id === c.id).length;
+      const active = selectedFolderCourseId === c.id ? 'border-indigo-500 bg-indigo-500/10' : '';
+      return `<button onclick="filterFolder('${c.id}')" class="glass ${active} rounded-xl p-3 text-left hover:border-indigo-400">
+        <i data-lucide="folder" class="w-5 h-5 text-indigo-400 mb-2"></i>
+        <p class="text-xs font-semibold line-clamp-2">${c.name}</p>
+        <p class="text-[11px] text-slate-400 mt-1">${count} file</p>
+      </button>`;
+    }).join('');
+
+    const filtered = selectedFolderCourseId === 'ALL' ? onlyMats : onlyMats.filter(m => m.course_id === selectedFolderCourseId);
+    document.getElementById('materialList').innerHTML = filtered.map(m => `
+      <div class="glass rounded-xl p-3 flex justify-between items-center gap-3">
+        <div>
+          <p class="text-sm font-semibold">${m.title} <span class="text-[10px] px-1.5 py-0.5 rounded bg-slate-800 text-cyan-300">${m.type}</span></p>
+          <p class="text-xs text-slate-400">${getCourseName(m.course_id)}</p>
+        </div>
+        <div class="flex gap-3 text-xs">
+          ${m.file_url ? `<a href="${m.file_url}" target="_blank" class="text-emerald-400 hover:underline">Buka File</a>` : ''}
+          <button onclick="deleteMaterialNote('${m.id}')" class="text-rose-400 hover:underline">Hapus</button>
+        </div>
+      </div>`).join('') || `<p class="text-sm text-slate-400">Belum ada materi di folder ini.</p>`;
+    lucide.createIcons();
+  }
+
+  document.getElementById('sumFile').onchange = (e) => {
+    const file = e.target.files[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      document.getElementById('sumInput').value = reader.result || '';
+      const foundId = detectCourseId(`${file.name} ${reader.result}`);
+      if (foundId) document.getElementById('sumCourse').value = foundId;
+    };
+    reader.readAsText(file);
+  };
+
+  function generateSummary() {
+    const text = document.getElementById('sumInput').value.trim();
+    if (!text) return;
+    const sentences = text.split(/(?<=[.!?])\s+/).filter(s => s.length > 25);
+    const points = sentences.slice(0, 6).map(s => `• ${s.trim()}`).join('
+');
+    lastSummary = points || `• ${text.slice(0, 300)}...`;
+    const out = document.getElementById('sumOutput');
+    out.textContent = lastSummary;
+    out.classList.remove('hidden');
+  }
+
+  async function saveSummaryToDb() {
+    if (!lastSummary) return alert('Buat ringkasan terlebih dahulu.');
+    const { error } = await db.from('materials_notes').insert({
+      course_id: document.getElementById('sumCourse').value,
+      type: 'summary',
+      title: 'Ringkasan ' + new Date().toLocaleDateString('id-ID'),
+      content: lastSummary
+    });
+    if (error) return alert(error.message);
+    alert('Ringkasan tersimpan ke Supabase!');
+    loadSemesterData();
+  }
+
+  function renderNotes() {
+    const notes = materialsNotes.filter(m => m.type === 'note');
+    document.getElementById('noteList').innerHTML = notes.map(n => `
+      <div class="glass rounded-2xl p-4 space-y-2">
+        <div class="flex justify-between items-start gap-2">
+          <div>
+            <h4 class="font-bold text-sm">${n.title}</h4>
+            <p class="text-[11px] text-indigo-400">${getCourseName(n.course_id)}</p>
+          </div>
+          <button onclick="deleteMaterialNote('${n.id}')" class="text-xs text-rose-400">Hapus</button>
+        </div>
+        <p class="text-xs text-slate-300 whitespace-pre-line">${n.content || ''}</p>
+      </div>`).join('') || `<p class="text-sm text-slate-400">Belum ada catatan.</p>`;
+  }
+
+  document.getElementById('noteForm').onsubmit = async (e) => {
+    e.preventDefault();
+    const { error } = await db.from('materials_notes').insert({
+      course_id: document.getElementById('noteCourse').value,
+      type: 'note',
+      title: document.getElementById('noteTitle').value,
+      content: document.getElementById('noteContent').value
+    });
+    if (error) return alert(error.message);
+    e.target.reset();
+    loadSemesterData();
+  };
+
+  async function deleteMaterialNote(id) {
+    await db.from('materials_notes').delete().eq('id', id);
+    loadSemesterData();
+  }
+
+  let deferredPrompt;
+  window.addEventListener('beforeinstallprompt', (e) => {
+    e.preventDefault();
+    deferredPrompt = e;
+    document.getElementById('installBtn').classList.remove('hidden');
+  });
+  document.getElementById('installBtn').onclick = async () => {
+    if (!deferredPrompt) return;
+    deferredPrompt.prompt();
+    deferredPrompt = null;
+    document.getElementById('installBtn').classList.add('hidden');
+  };
+  if ('serviceWorker' in navigator) {
+    window.addEventListener('load', () => navigator.serviceWorker.register('./sw.js').catch(() => {}));
+  }
+
+  initApp();
+</script>
+</body>
+</html>
