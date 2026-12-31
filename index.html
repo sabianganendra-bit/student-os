@@ -145,7 +145,7 @@
       <div id="taskList" class="space-y-2"></div>
     </section>
 
-    <!-- 4. FOLDER MATERI (Cloud Upload + Auto-Filter) -->
+    <!-- 4. FOLDER MATERI -->
     <section id="page-folder" class="page hidden space-y-6">
       <div class="flex flex-wrap justify-between items-center gap-3">
         <div>
@@ -467,8 +467,7 @@
     const text = document.getElementById('sumInput').value.trim();
     if (!text) return;
     const sentences = text.split(/(?<=[.!?])\s+/).filter(s => s.length > 25);
-    const points = sentences.slice(0, 6).map(s => `• ${s.trim()}`).join('
-');
+    const points = sentences.slice(0, 6).map(s => `• ${s.trim()}`).join('\n');
     lastSummary = points || `• ${text.slice(0, 300)}...`;
     const out = document.getElementById('sumOutput');
     out.textContent = lastSummary;
