@@ -1,4 +1,4 @@
-const CACHE_NAME = 'student-os-v3';
+const CACHE_NAME = 'student-os-v4';
 const ASSETS = [
   './',
   './index.html',
@@ -24,19 +24,23 @@ self.addEventListener('activate', (event) => {
 });
 
 self.addEventListener('fetch', (event) => {
-  // Biarkan request API Supabase langsung ke jaringan
-  if (event.request.url.includes('supabase.co')) {
+  const req = event.request;
+  // Abaikan request selain GET, bukan http/https (seperti chrome-extension://), atau API Supabase
+  if (
+    req.method !== 'GET' ||
+    !req.url.startsWith('http') ||
+    req.url.includes('supabase.co')
+  ) {
     return;
   }
 
-  // Untuk file web & CDN: pakai cache dulu, kalau belum ada baru fetch & simpan
   event.respondWith(
-    caches.match(event.request).then((cached) => {
+    caches.match(req).then((cached) => {
       if (cached) return cached;
-      return fetch(event.request).then((res) => {
+      return fetch(req).then((res) => {
         if (!res || res.status !== 200) return res;
         const copy = res.clone();
-        caches.open(CACHE_NAME).then((cache) => cache.put(event.request, copy));
+        caches.open(CACHE_NAME).then((cache) => cache.put(req, copy));
         return res;
       }).catch(() => caches.match('./index.html'));
     })
